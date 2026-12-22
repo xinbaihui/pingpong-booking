@@ -1,0 +1,12 @@
+node_modules/
+dist/
+miniprogram_npm/
+.DS_Store
+project.private.config.json
+*.local
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
