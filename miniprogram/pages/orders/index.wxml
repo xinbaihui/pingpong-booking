@@ -1,0 +1,25 @@
+<view class="page">
+ <view class="tabs"><button class="tab {{tab==='upcoming'?'selected':''}}" data-tab="upcoming" bindtap="selectTab">待使用</button><button class="tab {{tab==='history'?'selected':''}}" data-tab="history" bindtap="selectTab">历史预约</button></view>
+ <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+ <view wx:if="{{error}}" class="empty">预约读取失败<button bindtap="refresh">重新读取</button></view>
+ <view wx:elif="{{loading && !groups.length}}" class="empty">正在读取预约…</view>
+ <view wx:elif="{{!groups.length}}" class="empty">{{tab==='history'?'暂无历史预约':'暂无待使用预约'}}</view>
+ <view wx:for="{{groups}}" wx:key="date" wx:for-item="group" class="group">
+  <view class="heading">{{group.title}}</view>
+  <view wx:for="{{group.cards}}" wx:key="id" wx:for-item="card" class="card">
+   <text class="status {{card.history?'past':card.status==='使用中'?'live':''}}">{{card.status}}</text>
+   <view wx:for="{{card.segments}}" wx:key="court" class="segment">
+    <view class="court"><text class="paddle"></text>{{item.court}}号台</view>
+    <view wx:if="{{card.segments.length>1}}" class="sub">{{item.date}}</view>
+    <view class="line"><text class="range">{{item.range}}</text><text class="sub">{{card.segments.length===1?'共':''}}{{item.duration}}</text></view>
+   </view>
+   <view wx:if="{{card.segments.length>1}}" class="sub">共{{card.total}}</view>
+   <view wx:if="{{card.nextLabel}}" class="next">下一段：{{card.nextLabel}}</view>
+   <view wx:if="{{card.status==='待使用'}}" class="foot"><text>{{card.canCancel?'最晚可取消：'+card.deadlineTime:card.reason}}</text><button class="cancel" data-id="{{card.id}}" disabled="{{!card.canCancel}}" bindtap="openCancel">取消预约</button></view>
+  </view>
+ </view>
+ <view wx:if="{{dialog}}" class="overlay"><view class="dialog"><view class="heading">取消整笔预约？</view>
+ <view wx:for="{{dialog.segments}}" wx:key="court" class="detail">{{item.date}} · {{item.court}}号台<view>{{item.range}} · {{item.duration}}</view></view>
+ <view class="sub">共{{dialog.total}}，取消将释放全部时段。</view><view wx:if="{{!dialog.canCancel}}" class="notice">已超过取消截止时间</view>
+ <view class="buttons"><button bindtap="keep">保留预约</button><button class="confirm" disabled="{{busy || !dialog.canCancel}}" bindtap="confirm">确认取消</button></view></view></view>
+</view>

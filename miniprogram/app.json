@@ -1,0 +1,29 @@
+{
+  "pages": ["pages/booking/index", "pages/orders/index"],
+  "window": {
+    "navigationBarTitleText": "乒乓球台预约",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#ffffff"
+  },
+  "tabBar": {
+    "color": "#666666",
+    "selectedColor": "#087849",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/booking/index",
+        "text": "预约",
+        "iconPath": "assets/tabs/booking.png",
+        "selectedIconPath": "assets/tabs/booking-selected.png"
+      },
+      {
+        "pagePath": "pages/orders/index",
+        "text": "我的预约",
+        "iconPath": "assets/tabs/orders.png",
+        "selectedIconPath": "assets/tabs/orders-selected.png"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json"
+}

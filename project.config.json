@@ -1,0 +1,15 @@
+{
+  "compileType": "miniprogram",
+  "miniprogramRoot": "dist/miniprogram/",
+  "appid": "wx475aaea2927cffc7",
+  "projectname": "pingpong-booking",
+  "setting": {
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "enhance": true,
+    "useCompilerPlugins": false
+  },
+  "libVersion": "3.18.2",
+  "cloudfunctionRoot": "cloudfunctions/"
+}

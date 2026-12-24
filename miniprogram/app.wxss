@@ -1,0 +1,10 @@
+page {
+  --color-brand: #07c160;
+  --color-text: #333333;
+  --color-text-secondary: #666666;
+  --color-bg: #ffffff;
+  --color-border: #e5e5e5;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-size: 28rpx;
+}

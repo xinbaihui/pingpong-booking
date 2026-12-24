@@ -1,0 +1,29 @@
+<view class="page">
+  <view class="dates">
+    <button wx:for="{{days}}" wx:key="date" class="date {{item.date === selected ? 'current' : ''}}" data-date="{{item.date}}" bindtap="selectDay" aria-label="{{item.label}} {{item.date}}">
+      <text>{{item.label}}</text><text class="number">{{item.short}}</text>
+    </button>
+  </view>
+  <view class="legend"><view><text class="swatch chosen"></text>已选</view><view><text class="swatch free"></text>可预约</view><view><text class="swatch occupied"></text>已预约</view><view><text class="swatch expired"></text>已过期</view></view>
+  <view wx:if="{{error}}" class="message">日程读取失败<button bindtap="retry">重新读取</button></view>
+  <view wx:elif="{{loading && !rows.length}}" class="message">正在读取日程…</view>
+  <view wx:else class="table">
+    <view class="row head"><text>时间</text><text wx:for="{{courts}}" wx:key="*this">{{item}}号台</text></view>
+    <view class="row" wx:for="{{rows}}" wx:key="time" wx:for-item="row" wx:for-index="slot">
+      <text class="time">{{row.time}}</text>
+      <view wx:for="{{row.cells}}" wx:key="court" class="cell {{item.status}} {{item.chosen ? 'chosen' : ''}}" data-slot="{{slot}}" data-court="{{item.court}}" bindtap="tapCell" aria-label="{{row.time}} {{item.court}}号台 {{item.chosen ? '已选' : item.label}}">{{item.chosen ? '✓' : item.label}}</view>
+    </view>
+  </view>
+  <view class="panel">
+    <view wx:for="{{summary}}" wx:key="courtId" class="detail"><text>{{item.date}} · {{item.courtId}}号台 · {{item.range}} · {{item.hours}} 小时</text><button class="remove" data-court="{{item.courtId}}" bindtap="removePart" aria-label="移除此球台">移除</button></view>
+    <view wx:if="{{summary.length}}" class="muted">共 {{total}} 小时</view>
+    <view wx:if="{{problem || notice}}" class="hint">{{problem || notice}}</view>
+    <view wx:if="{{late && !success}}" class="hint">距开始不足1小时，整笔预约成功后无法取消</view>
+    <button class="action" loading="{{submitting}}" disabled="{{loading || submitting || error || !!problem || success}}" bindtap="submit">{{submitting ? '预订中…' : '预订'}}</button>
+  </view>
+  <view wx:if="{{success}}" class="overlay"><view class="dialog">
+    <view class="check">✓</view><view class="title">预订成功</view>
+    <view wx:for="{{summary}}" wx:key="courtId" class="receipt">{{item.date}} · {{item.courtId}}号台<view>{{item.range}} · {{item.hours}} 小时</view></view>
+    <view class="muted">共 {{total}} 小时</view><button class="action" bindtap="finish">完成</button>
+  </view></view>
+</view>

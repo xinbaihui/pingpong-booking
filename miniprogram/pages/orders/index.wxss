@@ -1,0 +1,24 @@
+.page {min-height:100vh;background:#f1f2f3;color:#18201c;padding-bottom:24rpx;box-sizing:border-box}
+.tabs,.buttons,.line,.foot,.court {display:flex;align-items:center}
+.tabs {background:white;position:sticky;top:0;z-index:1;justify-content:space-around}
+.tab {background:white;color:#606760;font-size:32rpx;border-radius:0;line-height:86rpx;padding:0 12rpx;margin:0}
+.tab::after,.cancel::after {border:0}
+.tab.selected {color:#087849;border-bottom:6rpx solid #087849;font-weight:700}
+.group {padding:0 20rpx}.heading {font-size:36rpx;font-weight:700;padding:26rpx 12rpx 16rpx}
+.card {position:relative;border-radius:22rpx;background:white;padding:24rpx;margin-bottom:18rpx}
+.status {float:right;font-weight:600;color:#087849}.past,.sub {color:#626a65}.live {color:#23669b}
+.court {gap:12rpx;font-size:32rpx;font-weight:700}
+.paddle {position:relative;background:#087849;width:28rpx;height:30rpx;border-radius:55%;transform:rotate(42deg);margin-left:6rpx}
+.paddle::after {content:'';position:absolute;top:26rpx;left:11rpx;width:7rpx;height:12rpx;background:#087849}
+.line {gap:16rpx;flex-wrap:wrap;margin:10rpx 0}
+.range {font-weight:700;font-size:44rpx}.sub,.foot,.notice {font-size:25rpx}
+.segment+.segment,.foot {border-top:1px solid #e5e8e6;margin-top:16rpx;padding-top:16rpx}
+.foot {justify-content:space-between;gap:12rpx;color:#59645d;flex-wrap:wrap}
+.cancel {margin:0 0 0 auto;padding:4rpx 18rpx;background:white;color:#087849;border:1px solid #087849;font-size:26rpx;line-height:1.5}
+.cancel[disabled] {border-color:#cbd0cc;color:#737973}
+.next,.notice {padding:12rpx;color:#075e3b;background:#edf8f1}
+.empty {text-align:center;color:#646d67;padding:100rpx 36rpx}.empty button {margin-top:20rpx}
+.overlay {position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:3;display:flex;align-items:center;justify-content:center}
+.dialog {width:78%;background:white;border-radius:22rpx;padding:20rpx 28rpx}.dialog .heading {padding:8rpx 0 20rpx}
+.detail {margin-bottom:16rpx;font-weight:600}.buttons {gap:12rpx;margin-top:22rpx}.buttons button {flex:1;font-size:28rpx}
+.confirm {background:#087849;color:white}

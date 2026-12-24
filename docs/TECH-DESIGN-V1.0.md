@@ -1,5 +1,8 @@
 # 乒乓球台预约小程序 V1.0 技术方案
 
+004 已选定微信 CloudBase、Node.js 云函数及云数据库。服务端创建操作支持跨日期双台整笔提交，当前接口与落地状态见 [004 API](../specs/004-booking-api/README.md)。下文保留早期方案评审记录。
+
+
 状态：待 Review  
 依据：[V1.0 需求文档](PRD-V1.0.md)及[页面设计稿](design/booking.png)  
 日期：2026-12-22

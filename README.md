@@ -1,7 +1,9 @@
 # pingpong-booking
-单场馆乒乓球台预约微信小程序。首个开发阶段使用微信开发者工具和本地存储。
+单场馆乒乓球台预约微信小程序。当前页面在微信开发者工具中通过 CloudBase 预约 API 读写共享日程。
 
 ## 项目文档
+
+- [004 CloudBase 服务端 API、部署与验收](specs/004-booking-api/README.md)
 
 - [V1.0 需求文档](docs/PRD-V1.0.md)
 - [V1.0 技术架构与系统设计（待 Review）](docs/TECH-DESIGN-V1.0.md)

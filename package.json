@@ -1,0 +1,24 @@
+{
+  "name": "pingpong-booking",
+  "version": "1.0.0",
+  "description": "单场馆乒乓球台预约微信小程序。首个开发阶段使用微信开发者工具和本地存储。",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint miniprogram shared scripts tests",
+    "test": "vitest run && npm run test:api",
+    "build": "npm run typecheck && node scripts/build.mjs",
+    "format:check": "prettier --check miniprogram/**/*.ts shared scripts tests package.json tsconfig.json eslint.config.mjs",
+    "build:api": "node scripts/build-api.mjs",
+    "test:api": "npm run build:api && node --test server-tests/booking.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "miniprogram-api-typings": "^5.3.2",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^3.2.7"
+  },
+  "private": true
+}
