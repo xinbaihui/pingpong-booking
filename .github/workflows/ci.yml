@@ -34,3 +34,20 @@ jobs:
         run: npm test
       - name: Type-check and build mini program
         run: npm run build
+      - name: Upload mini program
+        uses: actions/upload-artifact@v4
+        with:
+          name: miniprogram
+          path: dist/miniprogram/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload booking cloud function
+        uses: actions/upload-artifact@v4
+        with:
+          name: booking
+          path: |
+            cloudfunctions/booking/*.js
+            cloudfunctions/booking/package.json
+            cloudfunctions/booking/package-lock.json
+          if-no-files-found: error
+          retention-days: 14
