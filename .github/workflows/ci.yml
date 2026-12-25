@@ -1,5 +1,6 @@
 name: CI
 
+# 面向 main 的 PR 和推送到 main 的提交都会运行 CI。
 on:
   pull_request:
     branches: [main]
@@ -30,10 +31,12 @@ jobs:
         run: npm run format:check
       - name: Lint
         run: npm run lint
+      # npm test 会先测小程序，再构建 booking 所需的 venue.js 并运行服务端测试。
       - name: Test app and booking API
         run: npm test
       - name: Type-check and build mini program
         run: npm run build
+      # 前后端产物分开保存，方便下载，也供部署任务直接使用。
       - name: Upload mini program
         uses: actions/upload-artifact@v4
         with:
@@ -51,3 +54,81 @@ jobs:
             cloudfunctions/booking/package-lock.json
           if-no-files-found: error
           retention-days: 14
+
+  # 只有推送到 main 且 verify 成功才进入部署，同一时间只执行一个生产部署任务。
+  deploy:
+    name: Deploy booking and upload mini program
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: booking-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: booking
+          path: release/cloudfunctions/booking
+      - uses: actions/download-artifact@v4
+        with:
+          name: miniprogram
+          path: release/dist/miniprogram
+      # 按锁文件把运行依赖装入 booking 部署目录，小程序沿用项目配置中的构建路径。
+      - name: Prepare deployment tools and packages
+        run: |
+          npm install --prefix "$RUNNER_TEMP/deploy-tools" @cloudbase/cli@2 miniprogram-ci@2
+          npm ci --prefix release/cloudfunctions/booking --omit=dev
+          cp project.config.json release/
+          echo '{"functionRoot":"./cloudfunctions","functions":[{"name":"booking","handler":"index.main","installDependency":false}]}' > release/cloudbaserc.json
+      - name: Validate deployment settings
+        env:
+          ENV_ID: ${{ vars.CLOUDBASE_ENV_ID }}
+          SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRETID }}
+          SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRETKEY }}
+          WX_KEY: ${{ secrets.WECHAT_UPLOAD_PRIVATE_KEY }}
+        run: |
+          : "${ENV_ID:?Set CLOUDBASE_ENV_ID}" "${SECRET_ID:?Set TENCENTCLOUD_SECRETID}" "${SECRET_KEY:?Set TENCENTCLOUD_SECRETKEY}" "${WX_KEY:?Set WECHAT_UPLOAD_PRIVATE_KEY}"
+          umask 077
+          printf '%s\n' "$WX_KEY" > "$RUNNER_TEMP/wechat-upload.key"
+          openssl pkey -in "$RUNNER_TEMP/wechat-upload.key" -noout
+      # 先更新已有 booking 函数的代码，供新旧小程序版本调用。
+      - name: Update existing booking function
+        working-directory: release
+        env:
+          CLOUDBASE_ENV_ID: ${{ vars.CLOUDBASE_ENV_ID }}
+          TENCENTCLOUD_SECRETID: ${{ secrets.TENCENTCLOUD_SECRETID }}
+          TENCENTCLOUD_SECRETKEY: ${{ secrets.TENCENTCLOUD_SECRETKEY }}
+        run: |
+          tcb="$RUNNER_TEMP/deploy-tools/node_modules/.bin/tcb"
+          "$tcb" login --apiKeyId "$TENCENTCLOUD_SECRETID" --apiKey "$TENCENTCLOUD_SECRETKEY"
+          "$tcb" fn code update booking -e "$CLOUDBASE_ENV_ID" --yes
+      # 再上传微信开发版本，备注记录对应提交；提审和正式发布由管理员操作。
+      - name: Upload WeChat development version
+        env:
+          NODE_PATH: ${{ runner.temp }}/deploy-tools/node_modules
+        run: |
+          node <<'JS'
+          const ci = require('miniprogram-ci')
+          const config = require('./release/project.config.json')
+          const project = new ci.Project({
+            appid: config.appid,
+            type: 'miniProgram',
+            projectPath: 'release',
+            privateKeyPath: process.env.RUNNER_TEMP + '/wechat-upload.key',
+            ignores: ['cloudfunctions/**/*'],
+          })
+          ci.upload({
+            project,
+            version: require('./package.json').version,
+            desc: 'main ' + process.env.GITHUB_SHA.slice(0, 12),
+            robot: 1,
+          }).catch(error => { console.error(error.message); process.exitCode = 1 })
+          JS
+      - name: Remove upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/wechat-upload.key"
