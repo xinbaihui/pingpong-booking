@@ -78,35 +78,43 @@ jobs:
         with:
           name: miniprogram
           path: release/dist/miniprogram
-      # 按锁文件把运行依赖装入 booking 部署目录，小程序沿用项目配置中的构建路径。
+      # 前后端共用微信上传工具，booking 的运行依赖在云端安装。
       - name: Prepare deployment tools and packages
         run: |
-          npm install --prefix "$RUNNER_TEMP/deploy-tools" @cloudbase/cli@2 miniprogram-ci@2
-          npm ci --prefix release/cloudfunctions/booking --omit=dev
+          npm install --prefix "$RUNNER_TEMP/deploy-tools" miniprogram-ci@2
           cp project.config.json release/
-          echo '{"functionRoot":"./cloudfunctions","functions":[{"name":"booking","handler":"index.main","installDependency":false}]}' > release/cloudbaserc.json
       - name: Validate deployment settings
         env:
           ENV_ID: ${{ vars.CLOUDBASE_ENV_ID }}
-          SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRETID }}
-          SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRETKEY }}
           WX_KEY: ${{ secrets.WECHAT_UPLOAD_PRIVATE_KEY }}
         run: |
-          : "${ENV_ID:?Set CLOUDBASE_ENV_ID}" "${SECRET_ID:?Set TENCENTCLOUD_SECRETID}" "${SECRET_KEY:?Set TENCENTCLOUD_SECRETKEY}" "${WX_KEY:?Set WECHAT_UPLOAD_PRIVATE_KEY}"
+          : "${ENV_ID:?Set CLOUDBASE_ENV_ID}" "${WX_KEY:?Set WECHAT_UPLOAD_PRIVATE_KEY}"
           umask 077
           printf '%s\n' "$WX_KEY" > "$RUNNER_TEMP/wechat-upload.key"
           openssl pkey -in "$RUNNER_TEMP/wechat-upload.key" -noout
       # 先更新已有 booking 函数的代码，供新旧小程序版本调用。
       - name: Update existing booking function
-        working-directory: release
         env:
+          NODE_PATH: ${{ runner.temp }}/deploy-tools/node_modules
           CLOUDBASE_ENV_ID: ${{ vars.CLOUDBASE_ENV_ID }}
-          TENCENTCLOUD_SECRETID: ${{ secrets.TENCENTCLOUD_SECRETID }}
-          TENCENTCLOUD_SECRETKEY: ${{ secrets.TENCENTCLOUD_SECRETKEY }}
         run: |
-          tcb="$RUNNER_TEMP/deploy-tools/node_modules/.bin/tcb"
-          "$tcb" login --apiKeyId "$TENCENTCLOUD_SECRETID" --apiKey "$TENCENTCLOUD_SECRETKEY"
-          "$tcb" fn code update booking -e "$CLOUDBASE_ENV_ID" --yes
+          node <<'JS'
+          const ci = require('miniprogram-ci')
+          const config = require('./release/project.config.json')
+          const project = new ci.Project({
+            appid: config.appid,
+            type: 'miniProgram',
+            projectPath: 'release',
+            privateKeyPath: process.env.RUNNER_TEMP + '/wechat-upload.key',
+          })
+          ci.cloud.uploadFunction({
+            project,
+            env: process.env.CLOUDBASE_ENV_ID,
+            name: 'booking',
+            path: 'release/cloudfunctions/booking',
+            remoteNpmInstall: true,
+          }).catch(error => { console.error(error.message); process.exitCode = 1 })
+          JS
       # 再上传微信开发版本，备注记录对应提交；提审和正式发布由管理员操作。
       - name: Upload WeChat development version
         env:
