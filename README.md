@@ -3,6 +3,8 @@
 
 ## 项目文档
 
+- [面试复盘：开发流程、部署关系与预订架构图](docs/INTERVIEW-RECAP.md)
+
 - [004 CloudBase 服务端 API、部署与验收](specs/004-booking-api/README.md)
 
 - [V1.0 需求文档](docs/PRD-V1.0.md)
