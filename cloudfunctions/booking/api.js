@@ -186,7 +186,21 @@ function createApi(store, clock = Date.now) {
           }
           if (at > cutoff(parts) && !e.acknowledgeNoCancel)
             reject('NO_CANCEL_CONFIRM_REQUIRED', '预约成功后整笔无法取消')
+          let displayName
+          let newProfile = false
+          if (e.useWechatNickname === true) {
+            const profile = await tx.get('booking_profiles', owner)
+            displayName = profile?.displayName
+            if (!displayName) {
+              displayName = typeof e.nickname === 'string' ? e.nickname.trim() : ''
+              if (!displayName) reject('NICKNAME_REQUIRED', '首次预订请选择微信昵称')
+              if (Array.from(displayName).length > 32 || /[\u0000-\u001f\u007f]/u.test(displayName))
+                reject('INVALID_NICKNAME', '请输入有效昵称，最多 32 个字符')
+              newProfile = true
+            }
+          }
           const order = {
+            ...(displayName ? { displayNameSnapshot: displayName } : {}),
             bookingId,
             owner,
             segments: parts,
@@ -196,6 +210,7 @@ function createApi(store, clock = Date.now) {
             sortKey: begins(parts[0]) + ':' + bookingId,
           }
           await updateBoards(tx, order, false)
+          if (newProfile) await tx.put('booking_profiles', owner, { displayName })
           await tx.put('bookings', bookingId, order)
           return ok(at, detail(order, at))
         })

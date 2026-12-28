@@ -57,8 +57,15 @@ export async function createOrder(
   segments: Segment[],
   requestId: string,
   acknowledgeNoCancel: boolean,
+  nickname: string,
 ) {
-  await call('createBooking', { segments, requestId, acknowledgeNoCancel })
+  await call('createBooking', {
+    segments,
+    requestId,
+    acknowledgeNoCancel,
+    useWechatNickname: true,
+    nickname,
+  })
 }
 export async function cancelOrder(bookingId: string) {
   await call('cancelBooking', { bookingId })

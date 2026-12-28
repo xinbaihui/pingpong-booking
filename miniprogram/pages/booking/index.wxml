@@ -21,6 +21,13 @@
     <view wx:if="{{late && !success}}" class="hint">距开始不足1小时，整笔预约成功后无法取消</view>
     <button class="action" loading="{{submitting}}" disabled="{{loading || submitting || error || !!problem || success}}" bindtap="submit">{{submitting ? '预订中…' : '预订'}}</button>
   </view>
+  <view wx:if="{{nicknamePrompt}}" class="overlay"><form class="dialog" bindsubmit="keepNickname">
+    <view class="title">预约称呼</view>
+    <view class="muted">首次预订请选择微信昵称，方便到场核对。以后预订会沿用这个称呼。</view>
+    <input name="nickname" type="nickname" maxlength="32" value="{{nickname}}" placeholder="请选择或填写微信昵称" class="nickname-input"/>
+    <view wx:if="{{nicknameError}}" class="hint">{{nicknameError}}</view>
+    <button form-type="submit" class="action">使用此昵称</button><button bindtap="dismissNickname">返回</button>
+  </form></view>
   <view wx:if="{{success}}" class="overlay"><view class="dialog">
     <view class="check">✓</view><view class="title">预订成功</view>
     <view wx:for="{{summary}}" wx:key="courtId" class="receipt">{{item.date}} · {{item.courtId}}号台<view>{{item.range}} · {{item.hours}} 小时</view></view>

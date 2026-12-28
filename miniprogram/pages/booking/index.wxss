@@ -32,3 +32,5 @@
 .check {border-radius:50%;width:76rpx;line-height:76rpx;margin:0 auto;font-size:48rpx}
 .title {margin:20rpx 0;font-size:38rpx;font-weight:bold}
 .receipt {margin:14rpx 0;font-size:27rpx}
+
+.nickname-input { margin: 24rpx 0; padding: 16rpx; border: 1px solid #b8c9be; border-radius: 8rpx; text-align: left; }

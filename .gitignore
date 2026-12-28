@@ -10,3 +10,6 @@ project.private.config.json
 .venv/
 __pycache__/
 .pytest_cache/
+
+*.log
+build/

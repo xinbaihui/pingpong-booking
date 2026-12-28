@@ -15,6 +15,9 @@ Page({
     problem: '请选择时段',
     late: false,
     success: false,
+    nicknamePrompt: false,
+    nickname: '',
+    nicknameError: '',
     submitting: false,
     notice: '',
 
@@ -165,6 +168,22 @@ Page({
       this.data.parts.filter((p) => p.courtId !== Number(event.currentTarget.dataset.court)),
     )
   },
+  keepNickname(event: WechatMiniprogram.FormSubmit) {
+    const nickname = String(event.detail.value.nickname || '').trim()
+    if (!nickname) {
+      this.setData({ nicknameError: '请选择或填写微信昵称' })
+      return
+    }
+    this.setData({
+      nickname,
+      nicknamePrompt: false,
+      nicknameError: '',
+      notice: '昵称已填写，请确认时段后预订',
+    })
+  },
+  dismissNickname() {
+    this.setData({ nicknamePrompt: false, nicknameError: '' })
+  },
   submit() {
     if (
       this.data.loading ||
@@ -180,9 +199,19 @@ Page({
     const intent = this.intent
     this.setData({ submitting: true }, async () => {
       try {
-        await createOrder(parts, intent, late)
+        await createOrder(parts, intent, late, this.data.nickname)
         this.setData({ success: true, notice: '' })
       } catch (e) {
+        if (
+          e instanceof BookingError &&
+          ['NICKNAME_REQUIRED', 'INVALID_NICKNAME'].includes(e.code)
+        ) {
+          this.setData({
+            nicknamePrompt: true,
+            nicknameError: e.code === 'INVALID_NICKNAME' ? e.message : '',
+          })
+          return
+        }
         await this.refresh(this.data.selected)
         this.setData({
           notice:

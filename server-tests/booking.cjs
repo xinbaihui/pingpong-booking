@@ -68,6 +68,7 @@ function fixture() {
       .slice(0, limit)
   return {
     call: createApi(storage, () => now),
+    read: storage.get,
     time(t) {
       now = t
     },
@@ -164,4 +165,15 @@ test('故障回滚、时间窗口、区间及分页', async () => {
   const next = (await f.call({ ...list, cursor: page.nextCursor }, 'B')).data
   assert.equal(next.nextCursor, null)
   assert.notEqual(page.bookings[0].bookingId, next.bookings[0].bookingId)
+})
+test('首次选用微信昵称，按用户复用，订单保留称呼快照',async()=>{
+  const f=fixture()
+  const firstOrder={...create('nick',[first]),useWechatNickname:true}
+  assert.equal((await f.call(firstOrder,'A')).code,'NICKNAME_REQUIRED')
+  const placed=await f.call({...firstOrder,nickname:'  小林  '},'A')
+  assert.equal(placed.code,'OK')
+  assert.equal((await f.read('bookings',placed.data.bookingId)).displayNameSnapshot,'小林')
+  const again=await f.call({...create('again',[second]),useWechatNickname:true},'A')
+  assert.equal((await f.read('bookings',again.data.bookingId)).displayNameSnapshot,'小林')
+  assert.equal((await f.call(firstOrder,'B')).code,'NICKNAME_REQUIRED')
 })
