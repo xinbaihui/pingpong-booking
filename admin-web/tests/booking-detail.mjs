@@ -28,7 +28,7 @@ try {
   }
   for (const i of [0, 1]) {
     await select('陈先生', i, 'double')
-    assert.equal(await panel.locator('li').count(), 2)
+    assert.equal(await panel.locator('li:visible').count(), 2)
     assert.equal(await page.locator('.booking[aria-pressed=true]').count(), 2)
     assert.match(await panel.innerText(), /2 张球台 · 2 小时/)
     assert.match(await panel.innerText(), /09:24/)

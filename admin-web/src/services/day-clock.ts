@@ -10,3 +10,9 @@ export function time(minutes: number) {
 export function localMinutes(now: number) {
   return Math.floor(((now + 8 * 3600000) % 86400000) / 60000)
 }
+
+export function timelinePosition(date: string, now: number) {
+  const minutes = localMinutes(now)
+  if (date !== beijingDate(now) || minutes < 600 || minutes >= 1260) return null
+  return ((minutes - 600) / 660) * 100
+}

@@ -14,7 +14,7 @@ export function seedDays(rows, today, variant = 'original') {
     rows.set('bookings' + id, {
       bookingId: id,
       state: 'ACTIVE',
-      createdAt: Date.parse(today+'T09:24:00+08:00'),
+      createdAt: Date.parse(today + 'T09:24:00+08:00'),
       displayNameSnapshot: name,
       segments,
     })
@@ -24,11 +24,14 @@ export function seedDays(rows, today, variant = 'original') {
     const replaced = variant === 'rebooked'
     order(replaced ? 'new' : 'zhou', replaced ? '王先生' : '周女士', [[today, 2, 0, 2]])
   }
-  if (variant === 'cancelled') rows.set('bookingszhou', {
-    bookingId:'zhou', state:'CANCELLED', displayNameSnapshot:'周女士',
-    createdAt: Date.parse(today+'T09:24:00+08:00'),
-    segments:[{date:today,courtId:2,startSlot:0,endSlotExclusive:2}],
-  })
+  if (variant === 'cancelled')
+    rows.set('bookingszhou', {
+      bookingId: 'zhou',
+      state: 'CANCELLED',
+      displayNameSnapshot: '周女士',
+      createdAt: Date.parse(today + 'T09:24:00+08:00'),
+      segments: [{ date: today, courtId: 2, startSlot: 0, endSlotExclusive: 2 }],
+    })
   order('double', '陈先生', [
     [today, 1, 16, 18],
     [today, 3, 19, 21],

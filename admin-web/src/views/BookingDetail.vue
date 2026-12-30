@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { time } from '../services/day-clock'
-import type { BookingDetail } from '../services/booking-detail'
+import { cancellationReason, labels, type BookingDetail } from '../services/booking-detail'
 const props = defineProps<{
   detail: BookingDetail | null
   message: string
@@ -10,19 +10,15 @@ const props = defineProps<{
   started: boolean
   busy: boolean
 }>()
-const disabledReason = computed(() => {
-  if (props.detail?.status === 'CANCELLED') return '预约已取消。'
-  if (props.busy) return '正在取消，请稍候。'
-  if (props.detail && (props.started || props.clock >= props.detail.firstStart)) return '最早一段已开始，无法取消。'
-  return ''
-})
-const emit=defineEmits<{ close: []; retry: []; cancel: [] }>()
+const disabledReason = computed(() =>
+  cancellationReason(props.detail, props.clock, props.started, props.busy),
+)
+const emit = defineEmits<{ close: []; retry: []; cancel: [] }>()
 const confirmation = ref<HTMLDialogElement | null>(null)
-function submitCancellation(){
+function submitCancellation() {
   confirmation.value?.close()
   emit('cancel')
 }
-const labels = { UPCOMING: '待使用', IN_USE: '使用中', ENDED: '已结束', CANCELLED: '已取消' }
 const stamp = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Shanghai',
   year: 'numeric',
@@ -62,36 +58,36 @@ const stamp = new Intl.DateTimeFormat('sv-SE', {
         <dt>提交时间</dt>
         <dd>{{ stamp.format(detail.createdAt) }}</dd>
       </dl>
-      <span class="cancel-action" :class="{ disabled: disabledReason }"
-        :tabindex="disabledReason ? 0 : undefined" :aria-describedby="disabledReason ? 'cancel-tip' : undefined">
+      <span
+        class="cancel-action"
+        :class="{ disabled: disabledReason }"
+        :tabindex="disabledReason ? 0 : undefined"
+        :aria-describedby="disabledReason ? 'cancel-tip' : undefined"
+      >
         <button
           class="danger"
-          :disabled="Boolean(disabledReason)" :aria-describedby="disabledReason ? 'cancel-tip' : undefined"
+          :disabled="Boolean(disabledReason)"
+          :aria-describedby="disabledReason ? 'cancel-tip' : undefined"
           @click="confirmation?.showModal()"
         >
           {{ busy ? '正在取消…' : '取消整笔预约' }}
         </button>
         <span v-if="disabledReason" id="cancel-tip" role="tooltip">{{ disabledReason }}</span>
       </span>
-        <dialog ref="confirmation" aria-labelledby="confirm-title" @cancel="confirmation?.close()">
-          <h3 id="confirm-title">确认取消整笔预约？</h3>
-          <p>{{ detail.displayName }} · 以下全部时段将释放</p>
-          <ul>
-            <li v-for="s in detail.segments" :key="s.date + '-' + s.courtId">
-              <span>{{ s.date }} · {{ s.courtId }}号台</span
-              ><b>{{ time(600 + s.startSlot * 30) }} – {{ time(600 + s.endSlotExclusive * 30) }}</b>
-            </li>
-          </ul>
-          <footer>
-            <button autofocus @click="confirmation?.close()">保留预约</button
-            ><button
-              class="danger"
-              @click="submitCancellation"
-            >
-              确认取消
-            </button>
-          </footer>
-        </dialog>
+      <dialog ref="confirmation" aria-labelledby="confirm-title" @cancel="confirmation?.close()">
+        <h3 id="confirm-title">确认取消整笔预约？</h3>
+        <p>{{ detail.displayName }} · 以下全部时段将释放</p>
+        <ul>
+          <li v-for="s in detail.segments" :key="s.date + '-' + s.courtId">
+            <span>{{ s.date }} · {{ s.courtId }}号台</span
+            ><b>{{ time(600 + s.startSlot * 30) }} – {{ time(600 + s.endSlotExclusive * 30) }}</b>
+          </li>
+        </ul>
+        <footer>
+          <button autofocus @click="confirmation?.close()">保留预约</button
+          ><button class="danger" @click="submitCancellation">确认取消</button>
+        </footer>
+      </dialog>
     </template>
   </aside>
 </template>
@@ -175,10 +171,30 @@ dd {
   opacity: 0.5;
   pointer-events: none;
 }
-.cancel-action { display: inline-flex; position: relative; }
-.cancel-action.disabled { cursor: not-allowed; }
-.cancel-action [role="tooltip"] { display:none; position:absolute; bottom:calc(100% + 6px); left:0; z-index:2; width:max-content; background:#26392d; color:white; padding:5px 9px; border-radius:4px; font-size:13px; }
-.cancel-action:hover [role="tooltip"], .cancel-action:focus-visible [role="tooltip"] { display:block; }
+.cancel-action {
+  display: inline-flex;
+  position: relative;
+}
+.cancel-action.disabled {
+  cursor: not-allowed;
+}
+.cancel-action [role='tooltip'] {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 2;
+  width: max-content;
+  background: #26392d;
+  color: white;
+  padding: 5px 9px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.cancel-action:hover [role='tooltip'],
+.cancel-action:focus-visible [role='tooltip'] {
+  display: block;
+}
 dialog {
   border: 1px solid #bccac1;
   border-radius: 10px;

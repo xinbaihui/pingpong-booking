@@ -10,7 +10,9 @@ let timer: ReturnType<typeof setTimeout>
 
 async function request(action: string, body?: object) {
   return fetch('/api/admin/' + action, {
-    method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
+    method: body ? 'POST' : 'GET',
+    credentials: 'same-origin',
+    cache: 'no-store',
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
   })
@@ -25,7 +27,10 @@ function activate(expiresAt: number) {
 }
 
 export async function check(background = false) {
-  if (localStorage.getItem(pendingKey)) { state.value = 'logout-pending'; return }
+  if (localStorage.getItem(pendingKey)) {
+    state.value = 'logout-pending'
+    return
+  }
   const ticket = ++generation
   if (!background || state.value !== 'active') state.value = 'checking'
   try {
@@ -39,7 +44,9 @@ export async function check(background = false) {
       localStorage.removeItem(expiryKey)
       state.value = 'guest'
     } else state.value = 'offline'
-  } catch { if (ticket === generation) state.value = 'offline' }
+  } catch {
+    if (ticket === generation) state.value = 'offline'
+  }
 }
 
 export async function login(username: string, password: string) {
@@ -47,8 +54,14 @@ export async function login(username: string, password: string) {
   const response = await request('login', { username, password })
   const data = await response.json()
   if (ticket !== generation) return
-  if (!response.ok) throw new Error(response.status === 401 ? '账号或密码错误' :
-    response.status === 429 ? '尝试次数较多，请稍后再试' : '登录失败，请重试')
+  if (!response.ok)
+    throw new Error(
+      response.status === 401
+        ? '账号或密码错误'
+        : response.status === 429
+          ? '尝试次数较多，请稍后再试'
+          : '登录失败，请重试',
+    )
   activate(data.expiresAt)
 }
 
@@ -64,9 +77,11 @@ export async function logout() {
     localStorage.removeItem(expiryKey)
     localStorage.removeItem(pendingKey)
     state.value = 'guest'
-  } catch { /* Keep the retry action available until revocation is confirmed. */ }
+  } catch {
+    /* Keep the retry action available until revocation is confirmed. */
+  }
 }
-window.addEventListener('storage', event => {
+window.addEventListener('storage', (event) => {
   if (event.key === pendingKey) {
     ++generation
     expired.value = false
@@ -74,7 +89,7 @@ window.addEventListener('storage', event => {
   }
 })
 
-export function sessionRejected(code:string) {
+export function sessionRejected(code: string) {
   ++generation
   clearTimeout(timer)
   const end = Number(localStorage.getItem(expiryKey))

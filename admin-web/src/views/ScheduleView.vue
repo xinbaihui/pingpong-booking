@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { fetchDay, type Day } from '../services/day'
-import { beijingDate, shiftDay, localMinutes, time } from '../services/day-clock'
+import { timelinePosition, shiftDay, localMinutes, time } from '../services/day-clock'
 import { state, sessionRejected } from '../services/session'
 
 import DetailPanel from './BookingDetail.vue'
@@ -41,9 +41,7 @@ async function cancelSelected() {
     }
     if (!response.ok) {
       message.value =
-        response.status === 404
-            ? '找不到这笔预约。'
-            : '取消结果未确认，请重新核对详情。'
+        response.status === 404 ? '找不到这笔预约。' : '取消结果未确认，请重新核对详情。'
       retryable.value = true
       refresh()
       return
@@ -113,13 +111,7 @@ let sequence = 0
 let refreshTimer: ReturnType<typeof setInterval>
 let clockTimer: ReturnType<typeof setInterval>
 const minutes = computed(() => localMinutes(clock.value))
-const timeline = computed(
-  () =>
-    day.value &&
-    selected.value === beijingDate(clock.value) &&
-    minutes.value >= 600 &&
-    minutes.value < 1260,
-)
+const timeline = computed(() => timelinePosition(selected.value, clock.value))
 function tick() {
   if (received) clock.value = baseline + performance.now() - received
 }
@@ -220,11 +212,7 @@ onBeforeUnmount(() => {
                 >
               </button>
             </div>
-            <div
-              v-if="timeline"
-              class="time-line"
-              :style="{ top: ((minutes - 600) / 660) * 100 + '%' }"
-            >
+            <div v-if="timeline !== null" class="time-line" :style="{ top: timeline + '%' }">
               <span>{{ time(minutes) }}</span>
             </div>
           </div>
@@ -235,7 +223,8 @@ onBeforeUnmount(() => {
       v-if="activeId"
       :detail="detail"
       :clock="clock"
-      :busy="busy" :started="started"
+      :busy="busy"
+      :started="started"
       @cancel="cancelSelected"
       :message="message"
       :retryable="retryable"

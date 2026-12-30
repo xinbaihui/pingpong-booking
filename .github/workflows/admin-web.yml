@@ -1,0 +1,93 @@
+name: Admin Web CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'admin-web/**'
+      - '.prettierrc.json'
+      - '.prettierignore'
+      - 'cloudfunctions/adminBooking/**'
+      - 'server-tests/admin-*.cjs'
+      # 取消后重订的验收调用球友预订逻辑。
+      - 'cloudfunctions/booking/api.js'
+      - 'cloudfunctions/booking/venue.js'
+      - '.github/workflows/admin-web.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'admin-web/**'
+      - '.prettierrc.json'
+      - '.prettierignore'
+      - 'cloudfunctions/adminBooking/**'
+      - 'server-tests/admin-*.cjs'
+      # 取消后重订的验收调用球友预订逻辑。
+      - 'cloudfunctions/booking/api.js'
+      - 'cloudfunctions/booking/venue.js'
+      - '.github/workflows/admin-web.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify admin web and adminBooking
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            admin-web/package-lock.json
+            cloudfunctions/adminBooking/package-lock.json
+      - name: Install dependencies
+        run: |
+          npm ci --prefix admin-web
+          npm ci --prefix cloudfunctions/adminBooking
+      - name: Check formatting (Prettier)
+        run: npm run format:check --prefix admin-web
+      - name: Lint (ESLint)
+        run: npm run lint --prefix admin-web
+      - name: Type-check admin web
+        run: npm run typecheck --prefix admin-web
+      - name: Run frontend unit tests (Vitest)
+        run: npm test --prefix admin-web
+      - name: Test adminBooking
+        run: node --test server-tests/admin-*.cjs
+      - name: Build admin web
+        run: npm run build:assets --prefix admin-web
+      # 仅使用本地预览和隔离数据，依次验证登录、日程、详情、取消。
+      - name: Run Chrome acceptance tests
+        env:
+          DAY_ACCEPTANCE: '1'
+        run: |
+          node admin-web/tests/session.mjs
+          node admin-web/tests/local-server.mjs &
+          preview_pid=$!
+          trap 'kill "$preview_pid" || true' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:4174/ -o /dev/null
+          node admin-web/tests/day-navigation.mjs
+          node admin-web/tests/booking-detail.mjs
+          node admin-web/tests/admin-cancel.mjs
+      # 产物仅保存在 GitHub Actions，供下载检查。
+      - name: Upload verified admin web
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-web
+          path: admin-web/dist/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload adminBooking cloud function
+        uses: actions/upload-artifact@v4
+        with:
+          name: adminBooking
+          path: |
+            cloudfunctions/adminBooking/*.js
+            cloudfunctions/adminBooking/package.json
+            cloudfunctions/adminBooking/package-lock.json
+          if-no-files-found: error
+          retention-days: 14
