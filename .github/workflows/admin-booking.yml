@@ -1,4 +1,4 @@
-name: Admin Booking CI
+name: Admin Booking CI/CD
 
 on:
   workflow_dispatch:
@@ -24,11 +24,31 @@ permissions:
 
 jobs:
   verify:
+    outputs:
+      publish: ${{ steps.changes.outputs.publish }}
     name: Verify adminBooking
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # 仅测试或共享样例变化时运行 CI，跳过云函数部署。
+      - name: Check adminBooking changes
+        id: changes
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$BEFORE" =~ ^0+$ ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BEFORE" "$GITHUB_SHA" -- cloudfunctions/adminBooking/ .github/workflows/admin-booking.yml; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [[ "$result" != 1 ]]; then exit "$result"; fi
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -53,3 +73,64 @@ jobs:
             cloudfunctions/adminBooking/package-lock.json
           if-no-files-found: error
           retention-days: 14
+
+  deploy:
+    name: Deploy adminBooking to CloudBase
+    needs: verify
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.verify.outputs.publish == 'true' &&
+      !contains(github.event.head_commit.message, '[skip deploy]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    concurrency:
+      group: admin-booking-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: adminBooking
+          path: release/cloudfunctions/adminBooking
+      - name: Prepare verified function and WeChat CI tool
+        run: |
+          test -s release/cloudfunctions/adminBooking/index.js
+          test -s release/cloudfunctions/adminBooking/package.json
+          test -s release/cloudfunctions/adminBooking/package-lock.json
+          mkdir -p release/dist/miniprogram
+          cp project.config.json release/
+          npm install --prefix "$RUNNER_TEMP/deploy-tools" miniprogram-ci@2.1.31
+      # 仅上传本次 CI 归档的管理函数，依赖由云端安装。
+      - name: Deploy adminBooking
+        env:
+          NODE_PATH: ${{ runner.temp }}/deploy-tools/node_modules
+          ENV_ID: ${{ vars.CLOUDBASE_ENV_ID }}
+          WX_KEY: ${{ secrets.WECHAT_UPLOAD_PRIVATE_KEY }}
+        run: |
+          : "${ENV_ID:?Set CLOUDBASE_ENV_ID}" "${WX_KEY:?Set WECHAT_UPLOAD_PRIVATE_KEY}"
+          umask 077
+          key="$RUNNER_TEMP/wechat-upload.key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$WX_KEY" > "$key"
+          unset WX_KEY
+          openssl pkey -in "$key" -noout
+          node <<'JS'
+          const ci = require('miniprogram-ci')
+          const project = new ci.Project({
+            appid: require('./release/project.config.json').appid,
+            type: 'miniProgram',
+            projectPath: 'release',
+            privateKeyPath: process.env.RUNNER_TEMP + '/wechat-upload.key',
+          })
+          ci.cloud.uploadFunction({
+            project,
+            env: process.env.ENV_ID,
+            name: 'adminBooking',
+            path: 'release/cloudfunctions/adminBooking',
+            remoteNpmInstall: true,
+          }).catch(error => { console.error(error.message); process.exitCode = 1 })
+          JS
