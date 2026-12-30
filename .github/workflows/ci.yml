@@ -27,11 +27,11 @@ jobs:
         run: npm ci
       - name: Install booking function dependencies
         run: npm ci --prefix cloudfunctions/booking
-      - name: Verify PC admin login
+      - name: Verify PC admin and adminBooking
         run: |
           npm ci --prefix admin-web
           npm run build --prefix admin-web
-          node --test server-tests/admin-auth.cjs
+          node --test server-tests/admin-*.cjs
           node admin-web/tests/session.mjs
       - name: Check formatting
         run: npm run format:check
@@ -43,6 +43,23 @@ jobs:
       - name: Type-check and build mini program
         run: npm run build
       # 前后端产物分开保存，方便下载，也供部署任务直接使用。
+      - name: Upload verified admin web
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-web
+          path: admin-web/dist/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload adminBooking cloud function
+        uses: actions/upload-artifact@v4
+        with:
+          name: adminBooking
+          path: |
+            cloudfunctions/adminBooking/*.js
+            cloudfunctions/adminBooking/package.json
+            cloudfunctions/adminBooking/package-lock.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload mini program
         uses: actions/upload-artifact@v4
         with:
@@ -63,7 +80,7 @@ jobs:
 
   # 只有推送到 main 且 verify 成功才进入部署，同一时间只执行一个生产部署任务。
   deploy:
-    name: Deploy booking and upload mini program
+    name: Deploy cloud functions, admin web and mini program
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -84,10 +101,18 @@ jobs:
         with:
           name: miniprogram
           path: release/dist/miniprogram
+      - uses: actions/download-artifact@v4
+        with:
+          name: adminBooking
+          path: release/cloudfunctions/adminBooking
+      - uses: actions/download-artifact@v4
+        with:
+          name: admin-web
+          path: release/admin-web
       # 前后端共用微信上传工具，booking 的运行依赖在云端安装。
       - name: Prepare deployment tools and packages
         run: |
-          npm install --prefix "$RUNNER_TEMP/deploy-tools" miniprogram-ci@2
+          npm install --prefix "$RUNNER_TEMP/deploy-tools" miniprogram-ci@2.1.31
           cp project.config.json release/
       - name: Validate deployment settings
         env:
@@ -121,6 +146,12 @@ jobs:
             remoteNpmInstall: true,
           }).catch(error => { console.error(error.message); process.exitCode = 1 })
           JS
+      # 同一提交的管理函数先上线，再切换静态入口，旧资源保留供已有页面加载。
+      - name: Deploy adminBooking and publish admin web
+        env:
+          NODE_PATH: ${{ runner.temp }}/deploy-tools/node_modules
+          CLOUDBASE_ENV_ID: ${{ vars.CLOUDBASE_ENV_ID }}
+        run: node scripts/deploy-admin.mjs
       # 再上传微信开发版本，备注记录对应提交；提审和正式发布由管理员操作。
       - name: Upload WeChat development version
         env:
