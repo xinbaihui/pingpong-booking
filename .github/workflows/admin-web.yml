@@ -1,4 +1,4 @@
-name: Admin Web CI
+name: Admin Web CI/CD
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
       - 'admin-web/**'
       - '.prettierrc.json'
       - '.prettierignore'
-      # 后端变更也要跑浏览器联调，前端流程只归档网页。
+      # 后端变更也要跑浏览器联调。
       - 'cloudfunctions/adminBooking/**'
       # 取消后重订的验收调用球友预订逻辑。
       - 'cloudfunctions/booking/api.js'
@@ -20,7 +20,7 @@ on:
       - 'admin-web/**'
       - '.prettierrc.json'
       - '.prettierignore'
-      # 后端变更也要跑浏览器联调，前端流程只归档网页。
+      # 后端变更也要跑浏览器联调。
       - 'cloudfunctions/adminBooking/**'
       # 取消后重订的验收调用球友预订逻辑。
       - 'cloudfunctions/booking/api.js'
@@ -32,11 +32,31 @@ permissions:
 
 jobs:
   verify:
+    outputs:
+      publish: ${{ steps.changes.outputs.publish }}
     name: Verify admin web and run E2E
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # 仅后端变更时保留 E2E，跳过静态站点发布。
+      - name: Check admin web changes
+        id: changes
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$BEFORE" =~ ^0+$ ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BEFORE" "$GITHUB_SHA" -- admin-web/ .github/workflows/admin-web.yml; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [[ "$result" != 1 ]]; then exit "$result"; fi
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -67,7 +87,7 @@ jobs:
           node admin-web/tests/day-navigation.mjs
           node admin-web/tests/booking-detail.mjs
           node admin-web/tests/admin-cancel.mjs
-      # 产物仅保存在 GitHub Actions，供下载检查。
+      # 保存通过验收的构建产物，供部署任务直接下载。
       - name: Upload verified admin web
         uses: actions/upload-artifact@v4
         with:
@@ -75,3 +95,67 @@ jobs:
           path: admin-web/dist/
           if-no-files-found: error
           retention-days: 14
+
+  deploy:
+    name: Publish admin web to CloudBase
+    needs: verify
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.verify.outputs.publish == 'true' &&
+      !contains(github.event.head_commit.message, '[skip deploy]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: admin-web-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: admin-web
+          path: release/admin-web
+      - name: Prepare WeChat CI tool and static files
+        run: |
+          test -s release/admin-web/index.html
+          test -d release/admin-web/assets
+          mkdir -p release/entry release/dist/miniprogram
+          cp project.config.json release/
+          mv release/admin-web/index.html release/entry/
+          npm install --prefix "$RUNNER_TEMP/deploy-tools" miniprogram-ci@2.1.31
+      # 先上传带哈希的资源，再切换入口页。保留旧资源供已打开的页面使用。
+      - name: Publish assets and index to admin/
+        env:
+          NODE_PATH: ${{ runner.temp }}/deploy-tools/node_modules
+          ENV_ID: ${{ vars.CLOUDBASE_ENV_ID }}
+          WX_KEY: ${{ secrets.WECHAT_UPLOAD_PRIVATE_KEY }}
+        run: |
+          : "${ENV_ID:?Set CLOUDBASE_ENV_ID}" "${WX_KEY:?Set WECHAT_UPLOAD_PRIVATE_KEY}"
+          umask 077
+          key="$RUNNER_TEMP/wechat-upload.key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$WX_KEY" > "$key"
+          unset WX_KEY
+          openssl pkey -in "$key" -noout
+          node <<'JS'
+          const ci = require('miniprogram-ci')
+          const project = new ci.Project({
+            appid: require('./release/project.config.json').appid,
+            type: 'miniProgram',
+            projectPath: 'release',
+            privateKeyPath: process.env.RUNNER_TEMP + '/wechat-upload.key',
+          })
+          const options = { project, env: process.env.ENV_ID }
+          async function publish() {
+            await ci.cloud.uploadStaticStorage({
+              ...options, path: 'release/admin-web/assets', remotePath: 'admin/assets',
+            })
+            await ci.cloud.uploadStaticStorage({
+              ...options, path: 'release/entry', remotePath: 'admin',
+            })
+          }
+          publish().catch(error => { console.error(error.message); process.exitCode = 1 })
+          JS
