@@ -9,6 +9,7 @@ on:
       - 'cloudfunctions/adminBooking/**'
       - 'server-tests/admin-*.cjs'
       - '.github/workflows/admin-web.yml'
+      - '.github/workflows/admin-booking.yml'
   push:
     branches: [main]
     paths-ignore:
@@ -16,6 +17,7 @@ on:
       - 'cloudfunctions/adminBooking/**'
       - 'server-tests/admin-*.cjs'
       - '.github/workflows/admin-web.yml'
+      - '.github/workflows/admin-booking.yml'
 
 permissions:
   contents: read

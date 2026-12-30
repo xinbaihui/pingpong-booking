@@ -1,0 +1,55 @@
+name: Admin Booking CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'cloudfunctions/adminBooking/**'
+      - 'server-tests/admin-*.cjs'
+      # 日程和取消测试共用这份预约样例。
+      - 'admin-web/tests/day-fixtures.mjs'
+      - '.github/workflows/admin-booking.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'cloudfunctions/adminBooking/**'
+      - 'server-tests/admin-*.cjs'
+      # 日程和取消测试共用这份预约样例。
+      - 'admin-web/tests/day-fixtures.mjs'
+      - '.github/workflows/admin-booking.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify adminBooking
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cloudfunctions/adminBooking/package-lock.json
+      - name: Install function dependencies
+        run: npm ci --prefix cloudfunctions/adminBooking
+      - name: Check function syntax
+        run: |
+          for file in cloudfunctions/adminBooking/*.js; do
+            node --check "$file"
+          done
+      - name: Test adminBooking
+        run: node --test server-tests/admin-*.cjs
+      - name: Upload adminBooking cloud function
+        uses: actions/upload-artifact@v4
+        with:
+          name: adminBooking
+          path: |
+            cloudfunctions/adminBooking/*.js
+            cloudfunctions/adminBooking/package.json
+            cloudfunctions/adminBooking/package-lock.json
+          if-no-files-found: error
+          retention-days: 14
